@@ -113,12 +113,12 @@ ConvertTo-Json -InputObject $rows.ToArray() -Compress -Depth 3
 _PS_ENCODED = base64.b64encode(_PS_SCRIPT.encode("utf-16-le")).decode("ascii")
 
 
-def get_windows_dhcp(
+def _run_windows_dhcp_json(
     computer_name: str | None = None,
     *,
     resolve_ptr: bool = True,
     ptr_threads: int = 32,
-) -> list[DhcpLease]:
+) -> list[dict[str, object]]:
     env = os.environ | {
         "DHCP_COMPUTER": computer_name or "",
         "DHCP_RESOLVE_PTR": "1" if resolve_ptr else "0",
@@ -137,5 +137,31 @@ def get_windows_dhcp(
         return []
 
     raw = json.loads(out)
-    records = [raw] if isinstance(raw, dict) else raw
-    return [DhcpLease.from_dict(r) for r in records]
+    return [raw] if isinstance(raw, dict) else raw
+
+
+def post_init(
+    computer_name: str | None = None,
+    *,
+    resolve_ptr: bool = True,
+    ptr_threads: int = 32,
+) -> list[dict[str, object]]:
+    return _run_windows_dhcp_json(
+        computer_name,
+        resolve_ptr=resolve_ptr,
+        ptr_threads=ptr_threads,
+    )
+
+
+def get_windows_dhcp(
+    computer_name: str | None = None,
+    *,
+    resolve_ptr: bool = True,
+    ptr_threads: int = 32,
+) -> list[DhcpLease]:
+    records = _run_windows_dhcp_json(
+        computer_name,
+        resolve_ptr=resolve_ptr,
+        ptr_threads=ptr_threads,
+    )
+    return [DhcpLease.from_dict(record) for record in records]
